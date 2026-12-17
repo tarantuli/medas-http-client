@@ -23,10 +23,10 @@ readonly class RootBundleManager
 
         #[ConfigValue(ConfigOptions\RootBundleSource::class)]
         private string   $source,
+        DirectoryCreator $directoryCreator,
 
         #[ConfigValue(ConfigOptions\AdditionalCaBundles::class)]
         array|string     $additionalCaBundles,
-        DirectoryCreator $directoryCreator,
     )
     {
         $this->additionalCaBundles = array_filter(

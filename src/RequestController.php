@@ -17,15 +17,15 @@ readonly class RequestController implements Interfaces\RequestController
         private HeaderHandler      $headerHandler,
         private ResponseController $responseController,
 
-        #[ConfigValue(ConfigOptions\CookieJarFile::class)]
-        string|null                $cookieJarFile,
-
         #[ConfigValue(ConfigOptions\DefaultConnectionTimeout::class)]
         private int                $defaultConnectionTimeout,
 
         #[ConfigValue(ConfigOptions\DefaultTotalRequestTimeout::class)]
         private int                $defaultTotalRequestTimeout,
         RootBundleManager          $rootBundleManager,
+
+        #[ConfigValue(ConfigOptions\CookieJarFile::class)]
+        string|null                $cookieJarFile,
     )
     {
         $this->handle = curl_init();
