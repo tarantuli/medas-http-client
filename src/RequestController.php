@@ -16,6 +16,9 @@ use Medas\Core\Attributes\{ConfigValue, Entrypoint, Service};
 #[Service, Entrypoint]
 readonly class RequestController implements Interfaces\RequestController
 {
+    // Sent with a Content-Length of 0 when there's no body, because some servers refuse them without one
+    private const array METHODS_WITH_BODY = ['POST', 'PUT', 'PATCH'];
+
     private \CurlHandle $handle;
 
     public function __construct(
@@ -57,45 +60,52 @@ readonly class RequestController implements Interfaces\RequestController
 
     public function execute(Request $request): Response
     {
-        $this->setMethod($request);
+        $this->setMethodAndBody($request);
         $this->setUrl($request);
-        $this->setBody($request);
         $this->setHeader($request);
         $this->setCookies($request);
         $this->setTimeouts($request);
         $this->setOptions($request);
 
-        $verboseFile = null;
-        $verbosePath = null;
-
-        if ($request->debug) {
-            $verboseFile = tmpfile();
-
-            if ($verboseFile !== false) {
-                $verbosePath = stream_get_meta_data($verboseFile)['uri'];
-
-                curl_setopt($this->handle, CURLOPT_VERBOSE, true);
-                curl_setopt($this->handle, CURLOPT_STDERR, $verboseFile);
-            }
-        }
-
-        $response = $this->fetch($verboseFile, $verbosePath);
-
-        if ($verboseFile !== null) {
-            // tmpfile() deletes the file automatically on close
-            fclose($verboseFile);
-
-            curl_setopt($this->handle, CURLOPT_VERBOSE, false);
-        }
+        $response = $request->debug
+            ? $this->fetchWithDebugInformation()
+            : $this->fetch();
 
         $this->checkForErrors($request, $response);
 
         return $response;
     }
 
-    private function setMethod(Request $request): void
+    private function setMethodAndBody(Request $request): void
     {
-        curl_setopt($this->handle, CURLOPT_CUSTOMREQUEST, strtoupper($request->method));
+        $method = strtoupper($request->method);
+
+        // Undoes the method and body of the previous request
+        curl_setopt($this->handle, CURLOPT_HTTPGET, true);
+
+        if ($method === 'HEAD') {
+            // Without this, curl waits for the body that the Content-Length header announces
+            curl_setopt($this->handle, CURLOPT_NOBODY, true);
+        }
+        elseif ($request->body !== null || in_array($method, self::METHODS_WITH_BODY, true)) {
+            curl_setopt($this->handle, CURLOPT_POST, true);
+
+            curl_setopt(
+                $this->handle,
+                CURLOPT_POSTFIELDS,
+                $request->body === null ? '' : $this->bodyHandler->toString($request->body)
+            );
+        }
+
+        // A custom method is repeated after every redirect, so the methods curl knows itself aren't set as one. That
+        // way a POST that's redirected to its result, with a 303, continues as a GET.
+        $isCustomMethod = match ($method) {
+            'HEAD', 'POST' => false,
+            'GET' => $request->body !== null,
+            default => true,
+        };
+
+        curl_setopt($this->handle, CURLOPT_CUSTOMREQUEST, $isCustomMethod ? $method : null);
     }
 
     private function setUrl(Request $request): void
@@ -110,37 +120,41 @@ readonly class RequestController implements Interfaces\RequestController
         curl_setopt($this->handle, CURLOPT_URL, $url);
     }
 
-    private function setBody(Request $request): void
-    {
-        if ($request->body === null) {
-            curl_setopt($this->handle, CURLOPT_POSTFIELDS, null);
-
-            return;
-        }
-
-        if ($request->body->type) {
-            $request->headers['Content-Type'] = $request->body->type;
-        }
-
-        curl_setopt(
-            $this->handle,
-            CURLOPT_POSTFIELDS,
-            $this->bodyHandler->toString($request->body)
-        );
-    }
-
     private function setHeader(Request $request): void
     {
-        curl_setopt(
-            $this->handle,
-            CURLOPT_HTTPHEADER,
-            $this->headerHandler->compile($request->headers)
-        );
+        $headers = $request->headers;
+
+        if ($request->body?->type) {
+            $headers = array_filter(
+                $headers,
+                static fn(string $name): bool => strcasecmp($name, 'Content-Type') !== 0,
+                ARRAY_FILTER_USE_KEY
+            );
+
+            $headers['Content-Type'] = $request->body->type;
+        }
+
+        $lines = $this->headerHandler->compile($headers);
+
+        // curl leaves out a header that has a name but no value
+        if ($request->body === null && !$this->hasHeader($headers, 'Content-Type')) {
+            $lines[] = 'Content-Type:';
+        }
+
+        if (!$request->cookies && !$this->hasHeader($headers, 'Cookie')) {
+            $lines[] = 'Cookie:';
+        }
+
+        curl_setopt($this->handle, CURLOPT_HTTPHEADER, $lines);
+    }
+
+    private function hasHeader(array $headers, string $name): bool
+    {
+        return in_array(strtolower($name), array_map(strtolower(...), array_keys($headers)), true);
     }
 
     private function setCookies(Request $request): void
     {
-        // Set to '' when no cookies need to be set
         curl_setopt(
             $this->handle,
             CURLOPT_COOKIE,
@@ -170,12 +184,43 @@ readonly class RequestController implements Interfaces\RequestController
         curl_setopt($this->handle, CURLOPT_SSL_OPTIONS, $value);
     }
 
-    private function fetch(mixed $verboseFile = null, string|null $verbosePath = null): Response
+    private function fetchWithDebugInformation(): Response
+    {
+        $verboseFile = tmpfile();
+
+        if ($verboseFile === false) {
+            return $this->fetch();
+        }
+
+        // PHP gets the request header from curl's debug output, so with this on, nothing would reach the file
+        curl_setopt($this->handle, CURLINFO_HEADER_OUT, false);
+        curl_setopt($this->handle, CURLOPT_VERBOSE, true);
+        curl_setopt($this->handle, CURLOPT_STDERR, $verboseFile);
+
+        try {
+            return $this->fetch($verboseFile);
+        }
+        finally {
+            curl_setopt($this->handle, CURLOPT_VERBOSE, false);
+            curl_setopt($this->handle, CURLINFO_HEADER_OUT, true);
+
+            // Otherwise curl still has the closed file at the next request, and PHP gives a warning about that
+            curl_setopt($this->handle, CURLOPT_STDERR, fopen('php://stderr', 'wb'));
+
+            // tmpfile() deletes the file automatically on close
+            fclose($verboseFile);
+        }
+    }
+
+    /**
+     * @param resource|null $verboseFile
+     */
+    private function fetch(mixed $verboseFile = null): Response
     {
         $response = curl_exec($this->handle);
         $debugInformation = null;
 
-        if ($verboseFile !== null && $verbosePath !== null) {
+        if ($verboseFile !== null) {
             fflush($verboseFile);
 
             rewind($verboseFile);

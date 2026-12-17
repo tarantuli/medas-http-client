@@ -67,31 +67,54 @@ readonly class RootBundleManager
                 touch($path);
             }
             else {
-                if (false === file_put_contents($path, $contents)) {
-                    throw new Exceptions\CannotWriteToCacertPem($this->directory);
-                }
+                $this->write($path, $contents);
             }
         }
 
         return $path;
     }
 
+    private function write(string $path, string $contents): void
+    {
+        // Another process may be reading the file, so it's replaced in one go
+        $temporaryPath = $path . '.' . bin2hex(random_bytes(4));
+
+        if (@file_put_contents($temporaryPath, $contents) !== strlen($contents)) {
+            @unlink($temporaryPath);
+
+            throw new Exceptions\CannotWriteToCacertPem($this->directory);
+        }
+
+        if (@rename($temporaryPath, $path)) {
+            return;
+        }
+
+        @unlink($temporaryPath);
+
+        // Windows refuses to replace a file that's in use. The old one will do until the next attempt.
+        if (!file_exists($path)) {
+            throw new Exceptions\CannotWriteToCacertPem($this->directory);
+        }
+    }
+
     private function getContents(): string|false
     {
-        $sourceContent = file_get_contents($this->source);
+        // Without the @, a failed download would be thrown as an exception, also when there's an older file to use
+        $sourceContent = @file_get_contents($this->source);
 
         if ($sourceContent === false) {
             return false;
         }
 
         foreach ($this->additionalCaBundles as $additionalCaBundle) {
-            $additionalContent = file_get_contents($additionalCaBundle);
+            $additionalContent = @file_get_contents($additionalCaBundle);
 
             if ($additionalContent === false) {
                 throw new FailedToReadContent($additionalCaBundle, 'unknown error');
             }
 
-            $sourceContent .= $additionalContent;
+            // A bundle may lack a newline at its end, and the next certificate has to start on a line of its own
+            $sourceContent = rtrim($sourceContent) . "\n\n" . $additionalContent;
         }
 
         return $sourceContent;

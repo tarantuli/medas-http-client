@@ -16,7 +16,9 @@ use Medas\HttpClient\{Response, ResponseCodes};
 
 class InternalServerError extends BaseException
 {
-    public function __construct(Response $response)
+    public function __construct(
+        public readonly Response $response,
+    )
     {
         parent::__construct(
             $response->code,

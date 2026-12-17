@@ -17,7 +17,7 @@ use Medas\Core\Attributes\Service;
 readonly class SimpleRequests
 {
     public function __construct(
-        private RequestController $requestController,
+        private Interfaces\RequestController $requestController,
     )
     {
     }

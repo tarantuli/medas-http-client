@@ -30,7 +30,7 @@ class CurlError extends BaseException
 
     public function pattern(): string
     {
-        return 'cURL error: [%s] %s%s';
+        return 'cURL error: [%s] %l%l';
     }
 
     public function isTimeout(): bool

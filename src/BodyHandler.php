@@ -33,7 +33,7 @@ readonly class BodyHandler
             throw new Exceptions\ContentTypeCannotBeNull();
         }
 
-        $contentType = $this->stripCharset($body->type);
+        $contentType = $this->normalizeType($body->type);
 
         switch ($contentType) {
             case 'application/x-www-form-urlencoded':
@@ -49,9 +49,14 @@ readonly class BodyHandler
 
     public function parseString(string $rawBody, string|null $contentType): mixed
     {
-        switch ($this->stripCharset($contentType)) {
+        switch ($this->normalizeType($contentType)) {
             case 'application/json':
             case 'text/json':
+                // As in the response to a HEAD request, or a 204
+                if ($rawBody === '') {
+                    return null;
+                }
+
                 return $this->jsonEncoder->decode($rawBody);
 
             case 'application/x-www-form-urlencoded':
@@ -64,7 +69,7 @@ readonly class BodyHandler
         }
     }
 
-    private function stripCharset(string|null $contentType): string|null
+    private function normalizeType(string|null $contentType): string|null
     {
         if ($contentType === null) {
             return null;
@@ -74,6 +79,6 @@ readonly class BodyHandler
             $contentType = substr($contentType, 0, $pos);
         }
 
-        return $contentType;
+        return strtolower(trim($contentType));
     }
 }

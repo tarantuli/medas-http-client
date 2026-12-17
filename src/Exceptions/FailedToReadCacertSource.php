@@ -22,6 +22,6 @@ class FailedToReadCacertSource extends BaseException
 
     public function pattern(): string
     {
-        return 'Failed to read cacert source "%s"';
+        return 'Failed to read cacert source %s';
     }
 }

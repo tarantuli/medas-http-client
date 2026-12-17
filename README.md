@@ -25,25 +25,32 @@ A cURL-based HTTP client with automatic body serialisation/deserialisation, SSL 
 | `string` body                       | Passed through as-is               | —                    |
 | Other                               | `ContentTypeNotImplemented` thrown | Raw string           |
 
-**SSL** — `RootBundleManager` merges the system CA bundle with any additional bundles configured via `additional-ca-bundles`, writing the combined PEM to a temp file. Certificate revocation checking is on by default and can be disabled per-request.
+A response body that can't be decoded doesn't give an exception: `$body` is then the raw text, followed by the error. An empty JSON body gives `null`.
 
-**Error handling** — by default, a `BadRequest` exception is thrown for 4xx responses and `InternalServerError` for 5xx. Both can be disabled per-request via `$throwExceptionOn4xx` / `$throwExceptionOn5xx`.
+**Redirects** are followed. A `POST` continues as a `GET` after a 301, 302 or 303, as in a browser; other methods are repeated as they were.
+
+**SSL** — `RootBundleManager` downloads the CA bundle from `root-bundle-source`, adds the bundles of `additional-ca-bundles`, and stores the result as `cacert.pem` in `root-bundle-directory`. It's downloaded again when it's more than a week old; when that fails, the old one stays in use for another week. Certificate revocation checking is on by default and can be disabled per request.
+
+**Error handling** — by default, a `BadRequest` exception is thrown for 4xx responses and `InternalServerError` for 5xx. Both have the response as `$response`, and can be disabled per request via `$throwExceptionOn4xx` / `$throwExceptionOn5xx`. A request that gets no response at all, for instance because of a timeout, gives a `CurlError`.
+
+**Debugging** — with `$request->debug = true`, `$response->debugInformation` has curl's log of the connection, and the message of a `CurlError` has the start of it. It includes the request headers, so also an `Authorization` header. `$response->curlInfo` has no `request_header` then.
 
 ## Configuration options
 
-| Option                                      | Default    | Description                                                      |
-|---------------------------------------------|------------|------------------------------------------------------------------|
-| `http-client.default-connection-timeout`    | `5000`     | Connection timeout in milliseconds                               |
-| `http-client.default-total-request-timeout` | `10000`    | Total request timeout in milliseconds                            |
-| `http-client.cookie-jar-file`               | `null`     | Path to a cookie jar file for persistent cookies across requests |
-| `http-client.additional-ca-bundles`         | `[]`       | Paths to extra PEM CA bundle files merged with the system bundle |
-| `http-client.root-bundle-directory`         | (temp dir) | Directory where the merged CA bundle PEM is written              |
+| Option                                      | Default                              | Description                                                                     |
+|---------------------------------------------|--------------------------------------|---------------------------------------------------------------------------------|
+| `http-client.default-connection-timeout`    | `0`                                  | Connection timeout in milliseconds; `0` leaves it to curl (5 minutes)           |
+| `http-client.default-total-request-timeout` | `0`                                  | Total request timeout in milliseconds; `0` for no limit                         |
+| `http-client.cookie-jar-file`               | `null`                               | Path to a cookie jar file for persistent cookies across requests                |
+| `http-client.additional-ca-bundles`         | `[]`                                 | Paths to extra PEM files to add to the bundle, as a list or separated by commas |
+| `http-client.root-bundle-directory`         | `var/cache`                          | Directory where the combined bundle is stored, as `cacert.pem`                  |
+| `http-client.root-bundle-source`            | `https://curl.haxx.se/ca/cacert.pem` | URL or path of the CA bundle                                                    |
 
 ## Usage
 
 ### Package developer context
 
-Register the package and inject `SimpleRequests` or `RequestController`:
+Register the package and inject `SimpleRequests` or `Interfaces\RequestController`:
 
 ```php
 use Medas\HttpClient\HttpClientPackage;
@@ -100,7 +107,7 @@ $this->http->delete('https://api.example.com/orders/7');
 **Full control with `Request`:**
 
 ```php
-use Medas\HttpClient\{Body, Request, RequestController};
+use Medas\HttpClient\{Body, Interfaces\RequestController, Request, Response};
 use Medas\Core\Attributes\Service;
 
 #[Service]
@@ -138,7 +145,7 @@ $response = $this->requestController->execute($request);
 
 echo $response->code;       // HTTP status code, e.g., 200
 echo $response->rawBody;    // Raw response string
-var_dump($response->body);  // Auto-parsed: array for JSON, string for other types
+var_dump($response->body);  // Auto-parsed: the decoded value for JSON, an array for a form, a string for other types
 echo $response->header;     // Raw response header block
 ```
 
@@ -191,7 +198,7 @@ try {
     logger()->error('API server error', ['code' => $e->response->code]);
 } catch (CurlError $e) {
     // Network-level failure
-    logger()->error('cURL error', ['errno' => $e->errno, 'message' => $e->message]);
+    logger()->error('cURL error', ['errno' => $e->errorNumber, 'message' => $e->getMessage()]);
 }
 ```
 
@@ -215,7 +222,7 @@ http-client:
     - /etc/ssl/certs/partner-ca.pem
 ```
 
-The additional bundles are appended to the system bundle, and the combined file is written once per process start. If the bundle directory is not writable, `CannotWriteToCacertPem` is thrown at startup.
+A change to this list only has effect when the bundle is built again, so delete `cacert.pem` from the bundle directory after changing it. If that directory is not writable, `CannotWriteToCacertPem` is thrown.
 
 ## License
 

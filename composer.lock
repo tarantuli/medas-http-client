@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a1a5f59df5d6f986c799c346559df9d7",
+    "content-hash": "c4544a718e0721bc96040c8c6bbb6951",
     "packages": [
         {
             "name": "morphp/medas-core",
