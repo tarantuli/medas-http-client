@@ -13,6 +13,9 @@ namespace Medas\HttpClient\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup};
 
+/**
+ * Config group `'http-client'`, which holds the config options of this package.
+ */
 #[Service]
 readonly class HttpClientConfigGroup implements ConfigGroup
 {

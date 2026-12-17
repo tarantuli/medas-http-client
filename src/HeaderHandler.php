@@ -13,9 +13,16 @@ namespace Medas\HttpClient;
 
 use Medas\Core\Attributes\Service;
 
+/**
+ * Writes the headers of a `Request` as the lines that curl takes.
+ */
 #[Service]
 readonly class HeaderHandler
 {
+    /**
+     * @param array<string, string> $values Values by name.
+     * @return string[] Lines like `Accept: application/json`.
+     */
     public function compile(array $values): array
     {
         $header = [];

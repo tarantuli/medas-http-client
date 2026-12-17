@@ -13,6 +13,10 @@ namespace Medas\HttpClient\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup, Interfaces\ConfigOption};
 
+/**
+ * Config option `http-client.root-bundle-source`: where `RootBundleManager` gets the CA bundle. It can be a URL, or the
+ * path of a file for a server that can't reach the internet.
+ */
 #[Service]
 readonly class RootBundleSource implements ConfigOption
 {

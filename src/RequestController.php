@@ -13,6 +13,17 @@ namespace Medas\HttpClient;
 
 use Medas\Core\Attributes\{ConfigValue, Entrypoint, Service};
 
+/**
+ * Sends requests with curl. Depend on the interface, so it can be replaced in tests.
+ *
+ * Redirects are followed. A `POST` continues as a `GET` after a 301, 302 or 303, as in a browser; other methods are
+ * repeated as they were.
+ *
+ * @state Uses one curl handle for all requests, so connections to the same server are reused, and cookies from a server
+ *        are sent with later requests when there's a cookie jar.
+ * @sideEffect Creating it downloads the CA bundle when there's none, or one of more than a week old.
+ * @see RootBundleManager
+ */
 #[Service, Entrypoint]
 readonly class RequestController implements Interfaces\RequestController
 {

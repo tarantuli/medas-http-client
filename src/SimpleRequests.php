@@ -13,6 +13,15 @@ namespace Medas\HttpClient;
 
 use Medas\Core\Attributes\Service;
 
+/**
+ * Sends requests that only need a URL, and query arguments or a body. For anything else, like headers or a timeout, use
+ * a `Request` with the `RequestController`.
+ *
+ * All methods throw as `RequestController` does: a `BadRequest` for a 4xx response, an `InternalServerError` for a 5xx,
+ * and a `CurlError` when there's no response.
+ *
+ * @example $simpleRequests->post('https://example.com/orders', ['quantity' => 3])->body['id']
+ */
 #[Service]
 readonly class SimpleRequests
 {

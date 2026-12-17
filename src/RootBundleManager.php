@@ -18,6 +18,13 @@ use Medas\Core\{
     Interfaces\DirectoryCreator
 };
 
+/**
+ * Provides the file with the certificate authorities to trust, because PHP on Windows has none. It downloads the list
+ * that the makers of curl publish, adds the configured bundles, and stores the result as `cacert.pem`.
+ *
+ * @cache For a week. When it can't be downloaded again, the old file stays in use for another week.
+ * @see ConfigOptions\AdditionalCaBundles
+ */
 #[Service]
 readonly class RootBundleManager
 {
@@ -45,6 +52,16 @@ readonly class RootBundleManager
         $directoryCreator->create($this->directory);
     }
 
+    /**
+     * Returns the absolute path of the bundle, and downloads it first when there's none or when it's more than a week
+     * old.
+     *
+     * @throws @class(Medas\HttpClient\Exceptions\FailedToReadCacertSource) When it can't be downloaded and there's no
+     *         old one.
+     * @throws @class(Medas\HttpClient\Exceptions\CannotWriteToCacertPem) When the directory doesn't exist or isn't
+     *         writable.
+     * @throws @class(Medas\Core\Exceptions\FailedToReadContent) When one of the additional bundles can't be read.
+     */
     public function path(): string
     {
         if (false === $directory = realpath($this->directory)) {

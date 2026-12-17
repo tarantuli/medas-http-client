@@ -13,9 +13,16 @@ namespace Medas\HttpClient;
 
 use Medas\Core\Attributes\Service;
 
+/**
+ * Writes the cookies of a `Request` as the value of a `Cookie` header.
+ */
 #[Service]
 readonly class CookieHandler
 {
+    /**
+     * @param array<string, string> $cookies Values by name. They're used as they are: encode a value that may have a
+     *                                       `;` or a line break in it.
+     */
     public function toString(array $cookies): string
     {
         $string = '';

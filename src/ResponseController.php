@@ -14,6 +14,9 @@ namespace Medas\HttpClient;
 use JetBrains\PhpStorm\ArrayShape;
 use Medas\Core\Attributes\Service;
 
+/**
+ * Makes a `Response` of what curl returns.
+ */
 #[Service]
 readonly class ResponseController
 {
@@ -23,6 +26,13 @@ readonly class ResponseController
     {
     }
 
+    /**
+     * A body that can't be decoded doesn't throw: the server did answer, and the code and raw body may be all that's
+     * needed.
+     *
+     * @param string $response The headers and the body together, as `curl_exec()` returns them with `CURLOPT_HEADER`.
+     * @param array<string, mixed> $info From `curl_getinfo()`.
+     */
     public function create(
         string      $response,
 

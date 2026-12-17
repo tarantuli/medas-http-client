@@ -13,6 +13,12 @@ namespace Medas\HttpClient\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup, Interfaces\ConfigOption};
 
+/**
+ * Config option `http-client.cookie-jar-file`: the file where `RequestController` keeps the cookies that servers set.
+ * They are sent with later requests, also those of other processes. Without it, cookies from servers are ignored.
+ *
+ * @assumes The file is only written when the `RequestController` is destroyed, so normally at the end of the process.
+ */
 #[Service]
 readonly class CookieJarFile implements ConfigOption
 {

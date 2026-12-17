@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace Medas\HttpClient;
 
+/**
+ * The keys of the array that `curl_getinfo()` returns, so PhpStorm can complete them in `Response::$curlInfo`.
+ */
 class CurlTransferInfoShape
 {
     const TRANSFER_INFO_SHAPE = [

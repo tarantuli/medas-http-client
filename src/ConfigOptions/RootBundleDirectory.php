@@ -13,6 +13,10 @@ namespace Medas\HttpClient\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup, Interfaces\ConfigOption};
 
+/**
+ * Config option `http-client.root-bundle-directory`: where `RootBundleManager` stores the CA bundle, as `cacert.pem`. A
+ * relative path starts at the working directory.
+ */
 #[Service]
 readonly class RootBundleDirectory implements ConfigOption
 {

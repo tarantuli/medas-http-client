@@ -21,5 +21,13 @@ use Medas\HttpClient\{Request, Response};
  */
 interface RequestController
 {
+    /**
+     * @throws @class(Medas\HttpClient\Exceptions\BadRequest) For a 4xx response, unless the request has that turned
+     *         off.
+     * @throws @class(Medas\HttpClient\Exceptions\InternalServerError) For a 5xx response, unless the request has that
+     *         turned off.
+     * @throws @class(Medas\HttpClient\Exceptions\CurlError) When there's no response, for instance because of a
+     *         timeout.
+     */
     public function execute(Request $request): Response;
 }

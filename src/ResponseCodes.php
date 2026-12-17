@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace Medas\HttpClient;
 
+/**
+ * The HTTP status codes by name, with their standard texts.
+ */
 class ResponseCodes
 {
     public const ACCEPTED = 202;

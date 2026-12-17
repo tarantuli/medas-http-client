@@ -13,6 +13,11 @@ namespace Medas\HttpClient\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup, Interfaces\ConfigOption};
 
+/**
+ * Config option `http-client.default-total-request-timeout`: how many milliseconds a request may take in total, for one
+ * that doesn't say so itself. With `0`, the default, there's no limit, so a server that never answers keeps the process
+ * waiting.
+ */
 #[Service]
 readonly class DefaultTotalRequestTimeout implements ConfigOption
 {

@@ -13,6 +13,10 @@ namespace Medas\HttpClient\ConfigOptions;
 
 use Medas\Core\{Attributes\Service, Interfaces\ConfigGroup, Interfaces\ConfigOption};
 
+/**
+ * Config option `http-client.default-connection-timeout`: how many milliseconds `RequestController` waits for a
+ * connection, for a request that doesn't say so itself. With `0`, the default, it's curl's own limit of 5 minutes.
+ */
 #[Service]
 readonly class DefaultConnectionTimeout implements ConfigOption
 {
